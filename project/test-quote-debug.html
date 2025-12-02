@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quote API Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { color: green; }
+        .error { color: red; }
+        .warning { color: orange; }
+        .info { color: blue; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; max-height: 400px; overflow-y: auto; }
+        .log-entry { padding: 5px; border-bottom: 1px solid #eee; font-family: monospace; }
+        .quote-item { padding: 10px; border: 1px solid #ddd; margin: 5px 0; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quote API Debug Test</h1>
+    <p><strong>Test-Ziel:</strong> Direkte API-Tests für Quote-Erstellung und -Abfrage</p>
+    
+    <div class="test-section">
+        <h2>1. Test: Alle Angebote laden</h2>
+        <button onclick="testGetAllQuotes()">Test /api/quotes</button>
+        <div id="allQuotesResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Test: Kunden-spezifische Angebote laden</h2>
+        <input type="text" id="customerId" placeholder="Customer ID" value="507f1f77bcf86cd799439011">
+        <button onclick="testGetCustomerQuotes()">Test /api/quotes/customer/:customerId</button>
+        <div id="customerQuotesResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Test: Neues Angebot erstellen</h2>
+        <input type="text" id="newCustomerId" placeholder="Customer ID" value="507f1f77bcf86cd799439011">
+        <button onclick="testCreateQuote()">Test POST /api/quotes</button>
+        <div id="createQuoteResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Debug Logs</h2>
+        <div id="debugLogs" class="result"></div>
+        <button onclick="clearLogs()">Logs löschen</button>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001/api';
+        let debugLogCount = 0;
+
+        function addLog(message, type = 'info') {
+            debugLogCount++;
+            const logDiv = document.getElementById('debugLogs');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<strong>[${debugLogCount}]</strong> ${new Date().toLocaleTimeString()} - ${message}`;
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('debugLogs').innerHTML = '';
+            debugLogCount = 0;
+        }
+
+        async function testGetAllQuotes() {
+            const resultDiv = document.getElementById('allQuotesResult');
+            resultDiv.innerHTML = 'Lade alle Angebote...';
+            addLog('🔄 Starte Test: Alle Angebote laden');
+            
+            try {
+                const response = await fetch(`${API_BASE}/quotes`);
+                const quotes = await response.json();
+                
+                addLog(`📡 API Response Status: ${response.status}`);
+                addLog(`📊 Anzahl Angebote: ${quotes.length}`);
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <span class="success">✅ ${quotes.length} Angebote gefunden</span><br>
+                        ${quotes.map(q => `
+                            <div class="quote-item">
+                                <strong>${q.quote_number || q._id}</strong> - ${q.status}<br>
+                                <small>Kunde: ${q.customer_id?.first_name || 'Unbekannt'} ${q.customer_id?.last_name || ''}</small><br>
+                                <small>Erstellt: ${new Date(q.created_at).toLocaleDateString()}</small>
+                            </div>
+                        `).join('')}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${quotes.error}</span>`;
+                }
+            } catch (error) {
+                addLog(`❌ Fehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function testGetCustomerQuotes() {
+            const customerId = document.getElementById('customerId').value;
+            const resultDiv = document.getElementById('customerQuotesResult');
+            resultDiv.innerHTML = `Lade Angebote für Kunde ${customerId}...`;
+            addLog(`🔄 Starte Test: Angebote für Kunde ${customerId} laden`);
+            
+            try {
+                const response = await fetch(`${API_BASE}/quotes/customer/${customerId}`);
+                const quotes = await response.json();
+                
+                addLog(`📡 API Response Status: ${response.status}`);
+                addLog(`📊 Anzahl Angebote für Kunde ${customerId}: ${quotes.length}`);
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <span class="success">✅ ${quotes.length} Angebote für Kunde ${customerId} gefunden</span><br>
+                        ${quotes.map(q => `
+                            <div class="quote-item">
+                                <strong>${q.quote_number || q._id}</strong> - ${q.status}<br>
+                                <small>Erstellt: ${new Date(q.created_at).toLocaleDateString()}</small><br>
+                                <small>Gültig bis: ${new Date(q.valid_until).toLocaleDateString()}</small><br>
+                                <small>Gesamt: ${q.total}€</small>
+                            </div>
+                        `).join('')}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${quotes.error}</span>`;
+                }
+            } catch (error) {
+                addLog(`❌ Fehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function testCreateQuote() {
+            const customerId = document.getElementById('newCustomerId').value;
+            const resultDiv = document.getElementById('createQuoteResult');
+            resultDiv.innerHTML = `Erstelle Angebot für Kunde ${customerId}...`;
+            addLog(`🔄 Starte Test: Angebot für Kunde ${customerId} erstellen`);
+            
+            const testData = {
+                customer_id: customerId,
+                items: [
+                    {
+                        description: 'Test Service',
+                        quantity: 1,
+                        unit_price: 100.00,
+                        tax_rate: 19
+                    }
+                ],
+                notes: 'Test-Angebot über Debug-Interface',
+                valid_until: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+            };
+            
+            addLog(`📤 Sende Daten: ${JSON.stringify(testData, null, 2)}`);
+            
+            try {
+                const response = await fetch(`${API_BASE}/quotes`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(testData)
+                });
+                
+                const result = await response.json();
+                addLog(`📡 API Response Status: ${response.status}`);
+                addLog(`📋 API Response: ${JSON.stringify(result, null, 2)}`);
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <span class="success">✅ Angebot erfolgreich erstellt!</span><br>
+                        <strong>ID:</strong> ${result._id}<br>
+                        <strong>Nummer:</strong> ${result.quote_number || 'Nicht generiert'}<br>
+                        <strong>Status:</strong> ${result.status}<br>
+                        <strong>Gesamt:</strong> ${result.total}€
+                    `;
+                    addLog(`✅ Angebot erstellt: ${result._id}`, 'success');
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                    addLog(`❌ Fehler bei Angebotserstellung: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Netzwerkfehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        // Automatisch alle Tests beim Laden ausführen
+        window.onload = function() {
+            addLog('🚀 Debug-Test-Interface geladen');
+            addLog('📋 Verfügbare Tests:');
+            addLog('  1. Alle Angebote laden');
+            addLog('  2. Kunden-spezifische Angebote laden');
+            addLog('  3. Neues Angebot erstellen');
+        };
+    </script>
+</body>
+</html>

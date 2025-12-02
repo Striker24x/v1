@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quote Debug - Kundenportal</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .debug-section { margin: 20px 0; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .success { color: green; font-weight: bold; }
+        .error { color: red; font-weight: bold; }
+        .warning { color: orange; font-weight: bold; }
+        .info { color: blue; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 15px; background: #f8f9fa; border-radius: 4px; max-height: 400px; overflow-y: auto; border-left: 4px solid #007bff; }
+        .log-entry { padding: 8px; margin: 5px 0; background: #f1f3f4; border-radius: 4px; font-family: monospace; font-size: 12px; }
+        .step { font-weight: bold; color: #333; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quote Debug - Kundenportal</h1>
+    <p><strong>Zweck:</strong> Diagnose des Problems mit fehlenden Angeboten im Kundenportal</p>
+    
+    <div class="debug-section">
+        <h2>1. Authentifizierung testen</h2>
+        <button onclick="testAuth()">Test: Mock-Authentifizierung</button>
+        <div id="authResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>2. API-Verbindung testen</h2>
+        <button onclick="testAPI()">Test: API-Erreichbarkeit</button>
+        <div id="apiResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>3. Quote-API testen</h2>
+        <button onclick="testQuotesAPI()">Test: Quote-API</button>
+        <div id="quotesResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>4. Kundenportal-Simulation</h2>
+        <button onclick="simulateCustomerPortal()">Simuliere Kundenportal-Login</button>
+        <div id="portalResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>5. Vollständiger Test</h2>
+        <button onclick="runFullTest()">🚀 Alle Tests ausführen</button>
+        <div id="fullResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001/api';
+        
+        function addLog(containerId, message, type = 'info') {
+            const container = document.getElementById(containerId);
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${message}`;
+            container.appendChild(logEntry);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function clearResult(containerId) {
+            document.getElementById(containerId).innerHTML = '';
+        }
+
+        async function testAuth() {
+            clearResult('authResult');
+            addLog('authResult', '🔄 Starte Authentifizierungstest...', 'info');
+            
+            try {
+                // Simuliere Mock-Auth
+                const mockUser = {
+                    id: 'customer1',
+                    email: 'kunde@example.com',
+                    role: 'customer',
+                    first_name: 'Max',
+                    last_name: 'Mustermann',
+                    customer_id: '507f1f77bcf86cd799439011'
+                };
+                
+                addLog('authResult', `✅ Mock-User erstellt:`, 'success');
+                addLog('authResult', `   ID: ${mockUser.id}`, 'info');
+                addLog('authResult', `   E-Mail: ${mockUser.email}`, 'info');
+                addLog('authResult', `   Rolle: ${mockUser.role}`, 'info');
+                addLog('authResult', `   Customer-ID: ${mockUser.customer_id}`, 'info');
+                
+                // Speichere in localStorage (wie im echten System)
+                localStorage.setItem('mockSession', JSON.stringify(mockUser));
+                addLog('authResult', '✅ Session in localStorage gespeichert', 'success');
+                
+            } catch (error) {
+                addLog('authResult', `❌ Auth-Fehler: ${error.message}`, 'error');
+            }
+        }
+
+        async function testAPI() {
+            clearResult('apiResult');
+            addLog('apiResult', '🔄 Teste API-Erreichbarkeit...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    addLog('apiResult', '✅ API ist erreichbar', 'success');
+                    addLog('apiResult', `   Status: ${data.status}`, 'info');
+                } else {
+                    addLog('apiResult', `❌ API-Fehler: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                addLog('apiResult', `❌ API nicht erreichbar: ${error.message}`, 'error');
+                addLog('apiResult', '💡 Mögliche Ursachen:', 'warning');
+                addLog('apiResult', '   - Server läuft nicht', 'warning');
+                addLog('apiResult', '   - Port 3001 blockiert', 'warning');
+                addLog('apiResult', '   - CORS-Problem', 'warning');
+            }
+        }
+
+        async function testQuotesAPI() {
+            clearResult('quotesResult');
+            addLog('quotesResult', '🔄 Teste Quote-API...', 'info');
+            
+            try {
+                // Test 1: Alle Quotes
+                addLog('quotesResult', '📋 Test 1: Alle Quotes laden', 'step');
+                const allResponse = await fetch(`${API_BASE}/quotes`);
+                const allQuotes = await allResponse.json();
+                addLog('quotesResult', `   ✅ ${allQuotes.length} Quotes gefunden`, 'success');
+                
+                // Test 2: Kunden-spezifische Quotes
+                addLog('quotesResult', '👤 Test 2: Kunden-spezifische Quotes', 'step');
+                const customerResponse = await fetch(`${API_BASE}/quotes/customer/507f1f77bcf86cd799439011`);
+                const customerQuotes = await customerResponse.json();
+                addLog('quotesResult', `   ✅ ${customerQuotes.length} Quotes für Kunde gefunden`, 'success');
+                
+                if (customerQuotes.length > 0) {
+                    addLog('quotesResult', '📄 Beispiel-Quote:', 'info');
+                    addLog('quotesResult', `   ID: ${customerQuotes[0]._id}`, 'info');
+                    addLog('quotesResult', `   Status: ${customerQuotes[0].status}`, 'info');
+                    addLog('quotesResult', `   Total: ${customerQuotes[0].total}€`, 'info');
+                }
+                
+            } catch (error) {
+                addLog('quotesResult', `❌ Quote-API-Fehler: ${error.message}`, 'error');
+            }
+        }
+
+        async function simulateCustomerPortal() {
+            clearResult('portalResult');
+            addLog('portalResult', '🔄 Simuliere Kundenportal-Login...', 'info');
+            
+            try {
+                // Lade Mock-Session
+                const mockSession = localStorage.getItem('mockSession');
+                if (!mockSession) {
+                    addLog('portalResult', '❌ Keine Mock-Session gefunden', 'error');
+                    addLog('portalResult', '💡 Führe zuerst Auth-Test aus', 'warning');
+                    return;
+                }
+                
+                const user = JSON.parse(mockSession);
+                addLog('portalResult', `👤 Geladener User: ${user.first_name} ${user.last_name}`, 'success');
+                addLog('portalResult', `🔑 Customer-ID: ${user.customer_id}`, 'info');
+                
+                // Simuliere MyQuotes.loadQuotes()
+                addLog('portalResult', '📋 Lade Angebote (wie MyQuotes.tsx)...', 'step');
+                
+                const customerId = user?.customer_id || user?.id;
+                addLog('portalResult', `🔍 Verwende Customer-ID: ${customerId}`, 'info');
+                
+                const response = await fetch(`${API_BASE}/quotes/customer/${customerId}`);
+                addLog('portalResult', `📡 API Response Status: ${response.status}`, 'info');
+                
+                if (response.ok) {
+                    const quotesData = await response.json();
+                    addLog('portalResult', `✅ ${quotesData.length} Angebote geladen`, 'success');
+                    
+                    if (quotesData.length === 0) {
+                        addLog('portalResult', '⚠️ Keine Angebote für diesen Kunden gefunden', 'warning');
+                        addLog('portalResult', '💡 Mögliche Ursachen:', 'warning');
+                        addLog('portalResult', '   - Kunde hat keine Angebote', 'warning');
+                        addLog('portalResult', '   - Falsche Customer-ID', 'warning');
+                        addLog('portalResult', '   - Angebote mit anderer ID gespeichert', 'warning');
+                    } else {
+                        addLog('portalResult', '🎉 Angebote würden im Kundenportal angezeigt!', 'success');
+                    }
+                } else {
+                    const errorText = await response.text();
+                    addLog('portalResult', `❌ API-Fehler: ${response.status}`, 'error');
+                    addLog('portalResult', `   Details: ${errorText}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog('portalResult', `❌ Simulation-Fehler: ${error.message}`, 'error');
+            }
+        }
+
+        async function runFullTest() {
+            clearResult('fullResult');
+            addLog('fullResult', '🚀 Starte vollständigen Test...', 'info');
+            
+            await testAuth();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testAPI();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testQuotesAPI();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await simulateCustomerPortal();
+            
+            addLog('fullResult', '✅ Vollständiger Test abgeschlossen!', 'success');
+            addLog('fullResult', '📋 Überprüfe die Ergebnisse oben', 'info');
+        }
+
+        // Automatisch beim Laden
+        window.onload = function() {
+            addLog('fullResult', '🔧 Debug-Tool geladen');
+            addLog('fullResult', '📋 Klicke auf "Alle Tests ausführen" für vollständige Diagnose', 'info');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Order Creation für unterschriebene Angebote</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .section {
+            background: #f9f9f9;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        .result { 
+            background: #f0f0f0; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+        button { 
+            background: #007bff; 
+            color: white; 
+            padding: 12px 24px; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover { 
+            background: #0056b3; 
+        }
+        .batch-btn {
+            background: #28a745;
+            font-size: 16px;
+            padding: 15px 30px;
+        }
+        .batch-btn:hover {
+            background: #218838;
+        }
+        .success { 
+            color: green; 
+        }
+        .error { 
+            color: red; 
+        }
+        .info {
+            color: #007bff;
+        }
+        .warning {
+            color: #ffc107;
+        }
+        .quote-input {
+            width: 300px;
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🏗️ Batch Order Creation für unterschriebene Angebote</h1>
+    
+    <div class="section">
+        <h2>📋 Problem</h2>
+        <p>Bestehende unterschriebene Angebote haben noch keine automatischen Aufträge erstellt.</p>
+        <p><strong>Lösung:</strong> Batch-Verarbeitung aller unterschriebenen Angebote ohne order_id.</p>
+    </div>
+
+    <div class="section">
+        <h2>🚀 Batch-Operation für alle unterschriebenen Angebote</h2>
+        <p>Diese Operation erstellt automatisch RepairOrders für <strong>alle</strong> unterschriebenen Angebote ohne bestehenden Auftrag.</p>
+        
+        <button class="batch-btn" onclick="batchCreateOrders()">
+            🏗️ Alle unterschriebenen Angebote zu Aufträgen konvertieren
+        </button>
+        
+        <div id="batchResult"></div>
+    </div>
+
+    <div class="section">
+        <h2>🎯 Einzelne Angebot-Konvertierung</h2>
+        <p>Konvertiert ein einzelnes unterschriebenes Angebot zu einem Auftrag.</p>
+        
+        <div style="margin: 10px 0;">
+            <input type="text" id="quoteId" class="quote-input" placeholder="Angebotsnummer (z.B. KV12345678) oder ObjectId">
+            <button onclick="createSingleOrder()">
+                🔗 Einzelnes Angebot zu Auftrag konvertieren
+            </button>
+        </div>
+        
+        <div id="singleResult"></div>
+    </div>
+
+    <div class="section">
+        <h2>📊 Status-Information</h2>
+        <div class="result">
+            <strong>Verfügbare Operationen:</strong>
+            
+            1. <code>POST /api/quotes/:id/sign</code> - Neue Unterschrift + Auto-Auftrag
+            2. <code>PATCH /api/quotes/batch-create-orders</code> - Batch für bestehende signierte Angebote
+            3. <code>PATCH /api/quotes/:id/create-order</code> - Einzelnes signiertes Angebot zu Auftrag
+            
+            <strong>Workflow:</strong>
+            - Unterschriebene Angebote (status: 'signed') ohne order_id → Batch-Processing
+            - Automatische Datenkonvertierung: Quote Items → RepairOrder Format
+            - Bidirektionale Verknüpfung: quote.order_id ↔️ repairOrder.quote_id
+        </div>
+    </div>
+
+    <script>
+        async function batchCreateOrders() {
+            const resultDiv = document.getElementById('batchResult');
+            resultDiv.innerHTML = '<div class="info">🔄 Batch-Verarbeitung läuft...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/quotes/batch-create-orders', {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="result success">
+                            <h3>✅ Batch-Order-Erstellung erfolgreich!</h3>
+                            <p><strong>Gefundene unterschriebene Angebote:</strong> ${data.totalSignedQuotes}</p>
+                            <p><strong>Erstellte Aufträge:</strong> ${data.ordersCreated}</p>
+                            <p><strong>Fehler:</strong> ${data.errors}</p>
+                            <p><strong>Nachricht:</strong> ${data.message}</p>
+                            ${data.permanentFix ? '<p class="success">🎯 Dauerhafte Lösung implementiert</p>' : ''}
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="result error">
+                            <h3>❌ Fehler bei Batch-Order-Erstellung</h3>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Fehler:</strong> ${data.error || data.message}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ Netzwerk-Fehler</h3>
+                        <p>Fehler: ${error.message}</p>
+                        <p>Stellen Sie sicher, dass der Server läuft (http://localhost:3001)</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function createSingleOrder() {
+            const quoteId = document.getElementById('quoteId').value.trim();
+            const resultDiv = document.getElementById('singleResult');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = '<div class="result warning">⚠️ Bitte geben Sie eine Angebotsnummer oder ObjectId ein.</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<div class="info">🔄 Konvertierung läuft...</div>';
+            
+            try {
+                const response = await fetch(`http://localhost:3001/api/quotes/${quoteId}/create-order`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="result success">
+                            <h3>✅ Auftrag erfolgreich erstellt!</h3>
+                            <p><strong>Angebot:</strong> ${data.quote_number}</p>
+                            <p><strong>Auftrag:</strong> ${data.order_number}</p>
+                            <p><strong>Auftrag-ID:</strong> ${data.repair_order._id}</p>
+                            <p><strong>Status:</strong> ${data.repair_order.status}</p>
+                            <p><strong>Gesamtbetrag:</strong> ${new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(data.repair_order.total)}</p>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="result error">
+                            <h3>❌ Fehler bei Order-Erstellung</h3>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Fehler:</strong> ${data.error || data.message}</p>
+                            ${data.current_status ? `<p><strong>Aktueller Status:</strong> ${data.current_status}</p>` : ''}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ Netzwerk-Fehler</h3>
+                        <p>Fehler: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Auto-fill demo quote number
+        document.getElementById('quoteId').placeholder = 'KV12345678 (oder ObjectId)';
+    </script>
+</body>
+</html>

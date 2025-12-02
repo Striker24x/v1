@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Workshop API Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 5px; overflow-x: auto; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>Workshop API Test</h1>
+    <div>
+        <button onclick="testWorkshop()">Test Workshop Creation</button>
+        <button onclick="testGetWorkshops()">Test Get All Workshops</button>
+        <button onclick="clearLocalStorage()">Clear Local Storage</button>
+    </div>
+    <div id="result"></div>
+
+    <script>
+        async function testWorkshop() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p class="info">Testing workshop creation...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/workshops', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: 'Test Werkstatt ' + Date.now(),
+                        owner_name: 'Max Mustermann',
+                        tax_id: '123456789',
+                        address: {
+                            street: 'Teststraße 1',
+                            city: 'Berlin',
+                            zip_code: '10115',
+                            country: 'Deutschland'
+                        },
+                        contact: {
+                            phone: '+49 30 12345678',
+                            email: 'test@werkstatt.de',
+                            website: 'https://test.werkstatt.de'
+                        },
+                        owner_email: 'owner@test.de'
+                    })
+                });
+
+                const result = await response.json();
+                console.log('Response status:', response.status);
+                console.log('Response:', result);
+
+                if (result.workshop_code) {
+                    // Speichere workshop_code in localStorage
+                    localStorage.setItem('workshop_code', result.workshop_code);
+                    
+                    resultDiv.innerHTML = `
+                        <h2 class="success">✅ SUCCESS!</h2>
+                        <p><strong>Workshop Code:</strong> ${result.workshop_code}</p>
+                        <p><strong>Name:</strong> ${result.name}</p>
+                        <p><strong>Owner:</strong> ${result.owner_name}</p>
+                        <p><strong>Saved to localStorage:</strong> workshop_code = ${result.workshop_code}</p>
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <h2 class="error">❌ ERROR!</h2>
+                        <p>Workshop created but no workshop_code found</p>
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.innerHTML = `
+                    <h2 class="error">❌ ERROR!</h2>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        async function testGetWorkshops() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p class="info">Fetching all workshops...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/workshops');
+                const result = await response.json();
+                
+                console.log('All workshops:', result);
+                
+                if (Array.isArray(result) && result.length > 0) {
+                    const workshopWithCode = result.find(w => w.workshop_code && w.workshop_code.length === 12);
+                    
+                    resultDiv.innerHTML = `
+                        <h2 class="success">✅ SUCCESS!</h2>
+                        <p><strong>Found ${result.length} workshops</strong></p>
+                        ${workshopWithCode ? 
+                            `<p><strong>Workshop with code:</strong> ${workshopWithCode.name} (${workshopWithCode.workshop_code})</p>` :
+                            '<p class="error">No workshop with valid code found</p>'
+                        }
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <h2 class="error">❌ ERROR!</h2>
+                        <p>No workshops found</p>
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.innerHTML = `
+                    <h2 class="error">❌ ERROR!</h2>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        function clearLocalStorage() {
+            localStorage.removeItem('workshop_code');
+            document.getElementById('result').innerHTML = '<p class="info">Local storage cleared!</p>';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat System Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { color: green; }
+        .error { color: red; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input, select { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>🚀 Chat System Test</h1>
+    
+    <div class="test-section">
+        <h2>1. Chat erstellen</h2>
+        <input type="text" id="customerId" placeholder="Customer ID" value="test-customer-123">
+        <input type="text" id="workshopId" placeholder="Workshop ID" value="test-workshop-456">
+        <input type="text" id="chatTitle" placeholder="Chat Titel" value="Test Chat - Reifenwechsel Golf 7">
+        <select id="chatType">
+            <option value="false">Fall/Historie</option>
+            <option value="true">Allgemeiner Chat</option>
+        </select>
+        <button onclick="createChat()">Chat erstellen</button>
+        <div id="createChatResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Nachricht senden</h2>
+        <input type="text" id="messageChatId" placeholder="Chat ID">
+        <input type="text" id="messageContent" placeholder="Nachricht" value="Hallo, ich hätte gerne einen Termin für einen Reifenwechsel.">
+        <select id="senderType">
+            <option value="CUSTOMER">Kunde</option>
+            <option value="WORKSHOP">Werkstatt</option>
+        </select>
+        <button onclick="sendMessage()">Nachricht senden</button>
+        <div id="sendMessageResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Chat schließen</h2>
+        <input type="text" id="closeChatId" placeholder="Chat ID">
+        <select id="closedBy">
+            <option value="CUSTOMER">Kunde</option>
+            <option value="WORKSHOP">Werkstatt</option>
+        </select>
+        <button onclick="closeChat()">Chat schließen</button>
+        <div id="closeChatResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Chat wieder öffnen</h2>
+        <input type="text" id="reopenChatId" placeholder="Chat ID">
+        <button onclick="reopenChat()">Chat wieder öffnen</button>
+        <div id="reopenChatResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Chats laden</h2>
+        <input type="text" id="loadCustomerId" placeholder="Customer ID" value="test-customer-123">
+        <button onclick="loadCustomerChats()">Kunden-Chats laden</button>
+        <input type="text" id="loadWorkshopId" placeholder="Workshop ID" value="test-workshop-456">
+        <button onclick="loadWorkshopChats()">Werkstatt-Chats laden</button>
+        <div id="loadChatsResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>6. Nachrichten laden</h2>
+        <input type="text" id="loadMessagesChatId" placeholder="Chat ID">
+        <button onclick="loadMessages()">Nachrichten laden</button>
+        <div id="loadMessagesResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001/api';
+
+        async function createChat() {
+            try {
+                const response = await fetch(`${API_BASE}/chats`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: document.getElementById('customerId').value,
+                        workshopId: document.getElementById('workshopId').value,
+                        title: document.getElementById('chatTitle').value,
+                        isGeneralChat: document.getElementById('chatType').value === 'true',
+                        meta: {
+                            category: 'Reifenwechsel',
+                            vehicleData: {
+                                make: 'VW',
+                                model: 'Golf 7',
+                                year: '2020'
+                            }
+                        }
+                    })
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('createChatResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ Chat erstellt!</span><br>ID: ${result._id}<br>Titel: ${result.title}`;
+                    document.getElementById('messageChatId').value = result._id;
+                    document.getElementById('closeChatId').value = result._id;
+                    document.getElementById('reopenChatId').value = result._id;
+                    document.getElementById('loadMessagesChatId').value = result._id;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('createChatResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function sendMessage() {
+            try {
+                const response = await fetch(`${API_BASE}/messages`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chatId: document.getElementById('messageChatId').value,
+                        senderType: document.getElementById('senderType').value,
+                        content: document.getElementById('messageContent').value,
+                        type: 'text'
+                    })
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('sendMessageResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ Nachricht gesendet!</span><br>ID: ${result._id}<br>Inhalt: ${result.content}`;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('sendMessageResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function closeChat() {
+            try {
+                const response = await fetch(`${API_BASE}/chats/${document.getElementById('closeChatId').value}/close`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        closedBy: document.getElementById('closedBy').value
+                    })
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('closeChatResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ Chat geschlossen!</span><br>Status: ${result.status}<br>Geschlossen am: ${result.closedAt}`;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('closeChatResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function reopenChat() {
+            try {
+                const response = await fetch(`${API_BASE}/chats/${document.getElementById('reopenChatId').value}/reopen`, {
+                    method: 'POST'
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('reopenChatResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ Chat wieder geöffnet!</span><br>Status: ${result.status}`;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('reopenChatResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function loadCustomerChats() {
+            try {
+                const response = await fetch(`${API_BASE}/chats/customer/${document.getElementById('loadCustomerId').value}`);
+                const result = await response.json();
+                const resultDiv = document.getElementById('loadChatsResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ ${result.length} Chats geladen:</span><br>` + 
+                        result.map(chat => `• ${chat.title} (${chat.status})`).join('<br>');
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('loadChatsResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function loadWorkshopChats() {
+            try {
+                const response = await fetch(`${API_BASE}/chats/workshop/${document.getElementById('loadWorkshopId').value}`);
+                const result = await response.json();
+                const resultDiv = document.getElementById('loadChatsResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ ${result.length} Chats geladen:</span><br>` + 
+                        result.map(chat => `• ${chat.title} (${chat.status})`).join('<br>');
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span></span>`;
+                }
+            } catch (error) {
+                document.getElementById('loadChatsResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function loadMessages() {
+            try {
+                const response = await fetch(`${API_BASE}/messages/chat/${document.getElementById('loadMessagesChatId').value}`);
+                const result = await response.json();
+                const resultDiv = document.getElementById('loadMessagesResult');
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ ${result.messages.length} Nachrichten geladen:</span><br>` + 
+                        result.messages.map(msg => `• [${msg.senderType}] ${msg.content}`).join('<br>');
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${result.error}</span>`;
+                }
+            } catch (error) {
+                document.getElementById('loadMessagesResult').innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

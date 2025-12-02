@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quote Vehicle Debug</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        .warning { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 3px; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+        .log { background: #f8f9fa; padding: 10px; border-radius: 3px; font-family: monospace; font-size: 12px; max-height: 300px; overflow-y: auto; }
+        pre { white-space: pre-wrap; word-wrap: break-word; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quote Vehicle Debug Tool</h1>
+    
+    <div class="debug-section info">
+        <h3>1. Session Setup</h3>
+        <button onclick="setWorkshopUser()">Werkstatt-Benutzer setzen</button>
+        <button onclick="setCustomerUser()">Kunde setzen</button>
+        <button onclick="clearSession()">Session löschen</button>
+        <div id="session-info"></div>
+    </div>
+
+    <div class="debug-section">
+        <h3>2. Quote Details Test</h3>
+        <input type="text" id="quoteId" placeholder="Quote ID eingeben" value="KV6122303940" style="width: 300px;">
+        <button onclick="testGetQuote()">Quote Details abrufen</button>
+        <button onclick="testGetCustomerQuotes()">Alle Kundenquotes abrufen</button>
+        <div id="quote-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="debug-section warning">
+        <h3>3. Debug Logs</h3>
+        <button onclick="clearLogs()">Logs löschen</button>
+        <div id="debug-logs" class="log"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+
+        function setWorkshopUser() {
+            const workshopUser = {
+                id: 'workshop-admin-1',
+                email: 'admin@werkstatt.de',
+                role: 'admin',
+                first_name: 'Max',
+                last_name: 'Mustermann',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(workshopUser));
+            updateSessionInfo();
+        }
+
+        function setCustomerUser() {
+            const customerUser = {
+                id: 'customer-1',
+                email: 'kunde@example.com',
+                role: 'customer',
+                first_name: 'Hussein',
+                last_name: 'Mahmoud',
+                customer_id: '691d48caa6834bb53b9425ec',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(customerUser));
+            updateSessionInfo();
+        }
+
+        function clearSession() {
+            localStorage.removeItem('mockSession');
+            updateSessionInfo();
+        }
+
+        function updateSessionInfo() {
+            const session = localStorage.getItem('mockSession');
+            const info = document.getElementById('session-info');
+            if (session) {
+                const user = JSON.parse(session);
+                info.innerHTML = `<strong>Aktuelle Session:</strong> ${user.role} - ${user.first_name} ${user.last_name}`;
+                info.className = 'result success';
+            } else {
+                info.innerHTML = '<strong>Keine Session gesetzt</strong>';
+                info.className = 'result error';
+            }
+        }
+
+        function addLog(message, type = 'info') {
+            const logs = document.getElementById('debug-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `[${timestamp}] ${message}`;
+            logEntry.style.color = type === 'error' ? 'red' : type === 'warning' ? 'orange' : 'black';
+            logs.appendChild(logEntry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('debug-logs').innerHTML = '';
+        }
+
+        async function testGetQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('quote-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            resultDiv.innerHTML = 'Lade Quote-Details...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                addLog(`🔍 Fetching quote: ${quoteId}`);
+                
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`);
+                const data = await response.json();
+
+                addLog(`📡 Response status: ${response.status}`);
+                addLog(`📄 Response data: ${JSON.stringify(data, null, 2)}`);
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <h4>✅ Quote Details:</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    resultDiv.className = 'result success';
+                    
+                    // Prüfe vehicle_id
+                    if (data.vehicle_id) {
+                        addLog(`✅ Vehicle found: ${data.vehicle_id.make} ${data.vehicle_id.vehicleModel} (${data.vehicle_id.license_plate})`);
+                    } else {
+                        addLog(`❌ No vehicle_id found in quote`, 'error');
+                    }
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                addLog(`❌ Netzwerkfehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testGetCustomerQuotes() {
+            const customerId = '691d48caa6834bb53b9425ec'; // Hussein's ID
+            const resultDiv = document.getElementById('quote-result');
+            
+            resultDiv.innerHTML = 'Lade Kundenquotes...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                addLog(`🔍 Fetching customer quotes for: ${customerId}`);
+                
+                const response = await fetch(`${API_URL}/api/quotes/customer/${customerId}`);
+                const data = await response.json();
+
+                addLog(`📡 Response status: ${response.status}`);
+                addLog(`📊 Number of quotes: ${data.length}`);
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <h4>✅ Customer Quotes (${data.length}):</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    resultDiv.className = 'result success';
+                    
+                    // Prüfe alle Quotes
+                    data.forEach((quote, index) => {
+                        addLog(`📋 Quote ${index + 1}: ${quote.quote_number}`);
+                        if (quote.vehicle_id) {
+                            addLog(`  ✅ Vehicle: ${quote.vehicle_id.make} ${quote.vehicle_id.vehicleModel} (${quote.vehicle_id.license_plate})`);
+                        } else {
+                            addLog(`  ❌ No vehicle_id`, 'error');
+                        }
+                    });
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                addLog(`❌ Netzwerkfehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Initialisierung
+        updateSessionInfo();
+        addLog('🚀 Debug Tool initialisiert');
+    </script>
+</body>
+</html>

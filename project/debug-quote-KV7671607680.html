@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Quote KV7671607680</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Debug Quote KV7671607680</h1>
+    
+    <div class="debug-section info">
+        <h3>Quote-Details abrufen</h3>
+        <button onclick="debugQuote()">Quote KV7671607680 laden</button>
+        <div id="quote-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="debug-section info">
+        <h3>Alle Quotes des Kunden laden</h3>
+        <button onclick="debugCustomerQuotes()">Kundenangebote laden</button>
+        <div id="customer-quotes-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="debug-section">
+        <h3>Mock Session setzen</h3>
+        <button onclick="setCustomerUser()">Hussein Mahmoud als Kunde</button>
+        <div id="session-info"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+
+        function setCustomerUser() {
+            const customerUser = {
+                id: 'hussein-mahmoud',
+                email: 'hussein.mahmoud@example.com',
+                role: 'customer',
+                first_name: 'Hussein',
+                last_name: 'Mahmoud',
+                customer_id: '691d48caa6834bb53b9425ec',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(customerUser));
+            updateSessionInfo();
+        }
+
+        function updateSessionInfo() {
+            const session = localStorage.getItem('mockSession');
+            const info = document.getElementById('session-info');
+            if (session) {
+                const user = JSON.parse(session);
+                info.innerHTML = `<strong>Aktuelle Session:</strong> ${user.role} - ${user.first_name} ${user.last_name}`;
+                info.className = 'result success';
+            } else {
+                info.innerHTML = '<strong>Keine Session gesetzt</strong>';
+                info.className = 'result error';
+            }
+        }
+
+        async function debugQuote() {
+            const resultDiv = document.getElementById('quote-result');
+            resultDiv.innerHTML = 'Lade Quote KV7671607680...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                // Direkt nach ID suchen
+                let response = await fetch(`${API_URL}/api/quotes/KV7671607680`);
+                let data = await response.json();
+
+                if (!response.ok) {
+                    // Falls nicht gefunden, versuche alle Quotes zu laden und nach quote_number zu filtern
+                    console.log('Direkte ID-Suche fehlgeschlagen, lade alle Quotes...');
+                    response = await fetch(`${API_URL}/api/quotes`);
+                    data = await response.json();
+                    
+                    if (response.ok && Array.isArray(data)) {
+                        const quote = data.find(q => q.quote_number === 'KV7671607680');
+                        if (quote) {
+                            data = quote;
+                        } else {
+                            throw new Error('Quote KV7671607680 nicht gefunden');
+                        }
+                    }
+                }
+
+                resultDiv.innerHTML = `
+                    <h4>✅ Quote gefunden:</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+                resultDiv.className = 'result success';
+
+                // Analysiere typspezifische Details
+                analyzeQuoteData(data);
+
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Fehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function debugCustomerQuotes() {
+            const resultDiv = document.getElementById('customer-quotes-result');
+            resultDiv.innerHTML = 'Lade Kundenangebote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_URL}/api/quotes/customer/691d48caa6834bb53b9425ec`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <h4>✅ Kundenangebote gefunden (${data.length}):</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    resultDiv.className = 'result success';
+
+                    // Suche spezifisch nach KV7671607680
+                    const targetQuote = data.find(q => q.quote_number === 'KV7671607680');
+                    if (targetQuote) {
+                        console.log('Quote KV7671607680 in Kundenliste gefunden:', targetQuote);
+                    } else {
+                        console.log('Quote KV7671607680 NICHT in Kundenliste gefunden');
+                    }
+
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        function analyzeQuoteData(quote) {
+            console.log('🔍 Quote-Analyse für KV7671607680:');
+            console.log('Basis-Daten:', {
+                quote_number: quote.quote_number,
+                quote_type: quote.quote_type,
+                status: quote.status,
+                total: quote.total
+            });
+
+            // Prüfe typspezifische Details
+            console.log('📋 Typspezifische Details:');
+            if (quote.quote_type === 'fixed_price' && quote.fixed_price_details) {
+                console.log('✅ fixed_price_details:', quote.fixed_price_details);
+            } else if (quote.quote_type === 'time_based' && quote.time_based_details) {
+                console.log('✅ time_based_details:', quote.time_based_details);
+            } else if (quote.quote_type === 'framework_agreement' && quote.framework_agreement_details) {
+                console.log('✅ framework_agreement_details:', quote.framework_agreement_details);
+            } else {
+                console.log('❌ Keine typspezifischen Details gefunden für Typ:', quote.quote_type);
+            }
+
+            // Prüfe Vehicle-Daten
+            if (quote.vehicle_id) {
+                console.log('🚗 Vehicle-Daten:', quote.vehicle_id);
+            } else {
+                console.log('📋 Kein Vehicle zugeordnet (individuelles Angebot)');
+            }
+        }
+
+        // Initialisierung
+        updateSessionInfo();
+    </script>
+</body>
+</html>

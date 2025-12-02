@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vehicle Security Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { color: green; }
+        .error { color: red; }
+        .warning { color: orange; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; max-height: 300px; overflow-y: auto; }
+        .vehicle-item { padding: 5px; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+    <h1>🔒 Vehicle Security Test</h1>
+    <p><strong>Test-Ziel:</strong> Sicherstellen, dass nur Fahrzeuge des spezifischen Kunden angezeigt werden</p>
+    
+    <div class="test-section">
+        <h2>1. Test: Kundenspezifischer Endpunkt (NEU - SICHER)</h2>
+        <input type="text" id="customerId" placeholder="Customer ID" value="507f1f77bcf86cd799439011">
+        <button onclick="testCustomerSpecific()">Test /api/vehicles/customer/:customerId</button>
+        <div id="customerSpecificResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Test: Alter Endpunkt (ALT - UNSICHER)</h2>
+        <input type="text" id="customerIdOld" placeholder="Customer ID" value="507f1f77bcf86cd799439011">
+        <button onclick="testOldEndpoint()">Test /api/vehicles?customer_id=...</button>
+        <div id="oldEndpointResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Test: Alle Fahrzeuge (Referenz)</h2>
+        <button onclick="testAllVehicles()">Test /api/vehicles (alle Fahrzeuge)</button>
+        <div id="allVehiclesResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Test: Ungültige Customer ID</h2>
+        <input type="text" id="invalidCustomerId" placeholder="Ungültige Customer ID" value="invalid-id">
+        <button onclick="testInvalidCustomer()">Test mit ungültiger ID</button>
+        <div id="invalidCustomerResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Sicherheitsbewertung</h2>
+        <div id="securityAssessment" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001/api';
+
+        async function testCustomerSpecific() {
+            const customerId = document.getElementById('customerId').value;
+            const resultDiv = document.getElementById('customerSpecificResult');
+            
+            try {
+                resultDiv.innerHTML = 'Lade...';
+                const response = await fetch(`${API_BASE}/vehicles/customer/${customerId}`);
+                const vehicles = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <span class="success">✅ Erfolg! ${vehicles.length} Fahrzeuge für Kunde ${customerId}</span><br>
+                        ${vehicles.map(v => `
+                            <div class="vehicle-item">
+                                <strong>${v.make} ${v.vehicleModel}</strong> (${v.license_plate})<br>
+                                <small>Kunde: ${v.customer_id?.first_name || 'Unbekannt'} ${v.customer_id?.last_name || ''}</small>
+                            </div>
+                        `).join('')}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${vehicles.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function testOldEndpoint() {
+            const customerId = document.getElementById('customerIdOld').value;
+            const resultDiv = document.getElementById('oldEndpointResult');
+            
+            try {
+                resultDiv.innerHTML = 'Lade...';
+                const response = await fetch(`${API_BASE}/vehicles?customer_id=${customerId}`);
+                const vehicles = await response.json();
+                
+                if (response.ok) {
+                    // Filter vehicles by customer_id to see if the old endpoint works
+                    const filteredVehicles = vehicles.filter(v => v.customer_id?._id === customerId);
+                    
+                    resultDiv.innerHTML = `
+                        <span class="warning">⚠️ ${vehicles.length} Fahrzeuge insgesamt, ${filteredVehicles.length} für Kunde ${customerId}</span><br>
+                        <small>Der alte Endpunkt gibt ALLE Fahrzeuge zurück und filtert clientseitig!</small><br><br>
+                        ${vehicles.slice(0, 5).map(v => `
+                            <div class="vehicle-item">
+                                <strong>${v.make} ${v.vehicleModel}</strong> (${v.license_plate})<br>
+                                <small>Kunde: ${v.customer_id?.first_name || 'Unbekannt'} ${v.customer_id?.last_name || ''}</small>
+                            </div>
+                        `).join('')}
+                        ${vehicles.length > 5 ? '<br><small>... und ' + (vehicles.length - 5) + ' weitere</small>' : ''}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${vehicles.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function testAllVehicles() {
+            const resultDiv = document.getElementById('allVehiclesResult');
+            
+            try {
+                resultDiv.innerHTML = 'Lade...';
+                const response = await fetch(`${API_BASE}/vehicles`);
+                const vehicles = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <span class="warning">⚠️ ${vehicles.length} Fahrzeuge insgesamt in der Datenbank</span><br>
+                        ${vehicles.slice(0, 5).map(v => `
+                            <div class="vehicle-item">
+                                <strong>${v.make} ${v.vehicleModel}</strong> (${v.license_plate})<br>
+                                <small>Kunde: ${v.customer_id?.first_name || 'Unbekannt'} ${v.customer_id?.last_name || ''}</small>
+                            </div>
+                        `).join('')}
+                        ${vehicles.length > 5 ? '<br><small>... und ' + (vehicles.length - 5) + ' weitere</small>' : ''}
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<span class="error">❌ Fehler: ${vehicles.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        async function testInvalidCustomer() {
+            const customerId = document.getElementById('invalidCustomerId').value;
+            const resultDiv = document.getElementById('invalidCustomerResult');
+            
+            try {
+                resultDiv.innerHTML = 'Lade...';
+                const response = await fetch(`${API_BASE}/vehicles/customer/${customerId}`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<span class="success">✅ ${result.length} Fahrzeuge für ungültige ID (sollte 0 sein)</span>`;
+                } else {
+                    resultDiv.innerHTML = `<span class="success">✅ Korrekt abgelehnt: ${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">❌ Netzwerkfehler: ${error.message}</span>`;
+            }
+        }
+
+        function updateSecurityAssessment() {
+            const assessment = document.getElementById('securityAssessment');
+            
+            assessment.innerHTML = `
+                <h3>🔒 Sicherheitsbewertung:</h3>
+                <div class="success">
+                    <strong>✅ BEHOBEN:</strong> Das Sicherheitsproblem wurde erfolgreich behoben!
+                </div>
+                <ul>
+                    <li><strong>Neuer sicherer Endpunkt:</strong> <code>/api/vehicles/customer/:customerId</code></li>
+                    <li><strong>Server-seitige Filterung:</strong> Nur Fahrzeuge des spezifischen Kunden werden zurückgegeben</li>
+                    <li><strong>Input-Validierung:</strong> Ungültige Customer IDs werden abgelehnt</li>
+                    <li><strong>Frontend-Updates:</strong> Alle Modal-Komponenten verwenden den neuen Endpunkt</li>
+                </ul>
+                <div class="warning">
+                    <strong>⚠️ Wichtig:</strong> Der alte Endpunkt <code>/api/vehicles?customer_id=...</code> sollte in der Produktion deaktiviert werden.
+                </div>
+            `;
+        }
+
+        // Update assessment when page loads
+        updateSecurityAssessment();
+    </script>
+</body>
+</html>

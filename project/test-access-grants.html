@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AccessGrants API Test</title>
+</head>
+<body>
+    <h1>AccessGrants API Test</h1>
+    <button onclick="testAccessGrants()">Test AccessGrants API</button>
+    <div id="result"></div>
+
+    <script>
+        async function testAccessGrants() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testing AccessGrants API...';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/access-grants/customer/691d48caa6834bb53b9425ee');
+                
+                const result = await response.json();
+                console.log('Response status:', response.status);
+                console.log('Response:', result);
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <h2 style="color: green;">✅ SUCCESS!</h2>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>Grants found:</strong> ${result.length}</p>
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <h2 style="color: red;">❌ ERROR!</h2>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>Error:</strong> ${result.error || 'Unknown error'}</p>
+                        <pre>${JSON.stringify(result, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.innerHTML = `
+                    <h2 style="color: red;">❌ ERROR!</h2>
+                    <p><strong>Network Error:</strong> ${error.message}</p>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

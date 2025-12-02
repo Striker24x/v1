@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quote Delete Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 3px; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h1>Quote Delete Funktionalität Test</h1>
+    
+    <div class="test-section info">
+        <h3>1. Mock Session Setup</h3>
+        <p>Setze eine Mock-Session für Tests:</p>
+        <button onclick="setWorkshopUser()">Werkstatt-Benutzer (admin)</button>
+        <button onclick="setCustomerUser()">Kunde (customer)</button>
+        <button onclick="clearSession()">Session löschen</button>
+        <div id="session-info"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. Quote Delete Test</h3>
+        <p>Teste die Löschfunktionalität:</p>
+        <input type="text" id="quoteId" placeholder="Quote ID eingeben" value="507f191e810c19729de860ea">
+        <button onclick="testDeleteQuote()">Quote löschen</button>
+        <div id="delete-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section info">
+        <h3>3. API Endpoints Test</h3>
+        <button onclick="testGetQuotes()">GET /api/quotes</button>
+        <button onclick="testGetQuote()">GET /api/quotes/:id</button>
+        <div id="api-result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+
+        function setWorkshopUser() {
+            const workshopUser = {
+                id: 'workshop-admin-1',
+                email: 'admin@werkstatt.de',
+                role: 'admin',
+                first_name: 'Max',
+                last_name: 'Mustermann',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(workshopUser));
+            updateSessionInfo();
+        }
+
+        function setCustomerUser() {
+            const customerUser = {
+                id: 'customer-1',
+                email: 'kunde@example.com',
+                role: 'customer',
+                first_name: 'Hussein',
+                last_name: 'Mahmoud',
+                customer_id: '691d48caa6834bb53b9425ec',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(customerUser));
+            updateSessionInfo();
+        }
+
+        function clearSession() {
+            localStorage.removeItem('mockSession');
+            updateSessionInfo();
+        }
+
+        function updateSessionInfo() {
+            const session = localStorage.getItem('mockSession');
+            const info = document.getElementById('session-info');
+            if (session) {
+                const user = JSON.parse(session);
+                info.innerHTML = `<strong>Aktuelle Session:</strong> ${user.role} - ${user.first_name} ${user.last_name}`;
+                info.className = 'result success';
+            } else {
+                info.innerHTML = '<strong>Keine Session gesetzt</strong>';
+                info.className = 'result error';
+            }
+        }
+
+        async function testDeleteQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('delete-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            // Benutzerrolle aus localStorage abrufen
+            const mockSession = localStorage.getItem('mockSession');
+            let userRole = 'customer';
+            
+            if (mockSession) {
+                try {
+                    const userData = JSON.parse(mockSession);
+                    userRole = userData.role || 'customer';
+                    console.log('🧪 Test: User role from session:', userRole);
+                } catch (error) {
+                    console.warn('⚠️ Test: Could not parse user session for role');
+                }
+            } else {
+                console.log('⚠️ Test: No mock session found, using default role:', userRole);
+            }
+
+            resultDiv.innerHTML = 'Lösche Quote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                console.log('🧪 Test: Sending DELETE request to:', `${API_URL}/api/quotes/${quoteId}`);
+                console.log('🧪 Test: Headers:', { 'x-user-role': userRole });
+                
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'x-user-role': userRole,
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log('🧪 Test: Response status:', response.status);
+                const data = await response.json();
+                console.log('🧪 Test: Response data:', data);
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `✅ Erfolg: ${data.message || 'Quote gelöscht'}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler (${response.status}): ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                console.error('🧪 Test: Network error:', error);
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testGetQuotes() {
+            const resultDiv = document.getElementById('api-result');
+            resultDiv.innerHTML = 'Lade Quotes...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_URL}/api/quotes`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `✅ ${data.length} Quotes gefunden`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testGetQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('api-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            resultDiv.innerHTML = 'Lade Quote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `✅ Quote gefunden: ${data.quote_number || data._id}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Initialisierung
+        updateSessionInfo();
+    </script>
+</body>
+</html>

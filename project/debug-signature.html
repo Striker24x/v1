@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signature Debug Tool</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 3px; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+        .signature-preview { max-width: 300px; max-height: 100px; border: 1px solid #ccc; margin: 10px 0; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Signature Debug Tool</h1>
+    
+    <div class="test-section info">
+        <h3>1. Quote laden und Signature prüfen</h3>
+        <input type="text" id="quoteId" placeholder="Quote ID eingeben" value="507f191e810c19729de860ea">
+        <button onclick="loadQuote()">Quote laden</button>
+        <div id="quote-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section info">
+        <h3>2. Signature-Daten analysieren</h3>
+        <div id="signature-analysis" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section info">
+        <h3>3. Signature-Bild anzeigen</h3>
+        <div id="signature-image-container" style="display: none;">
+            <h4>Unterschrift-Bild:</h4>
+            <img id="signature-image" class="signature-preview" alt="Signature">
+            <div id="signature-details"></div>
+        </div>
+    </div>
+
+    <div class="test-section info">
+        <h3>4. API-Response Rohdaten</h3>
+        <div id="raw-data" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+
+        async function loadQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('quote-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID oder Quote-Nummer eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            resultDiv.innerHTML = 'Lade Quote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                console.log('🔍 Loading quote:', quoteId);
+                console.log('🔍 Quote ID type:', typeof quoteId);
+                console.log('🔍 Quote ID length:', quoteId.length);
+                
+                // NEU: Verwende die neue Route, die beide ID-Formate akzeptiert
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`);
+                console.log('📡 Response status:', response.status);
+                
+                const data = await response.json();
+                console.log('📋 Raw API response:', data);
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `✅ Quote gefunden: ${data.quote_number || data._id}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Zeige Rohdaten
+                    document.getElementById('raw-data').innerHTML =
+                        `<h4>API Response:</h4><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                    document.getElementById('raw-data').style.display = 'block';
+                    
+                    // Analysiere Signature-Daten
+                    analyzeSignature(data);
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                    
+                    // Zusätzliche Debug-Informationen
+                    if (data.error.includes('Cast to ObjectId failed')) {
+                        resultDiv.innerHTML += '<br><small>💡 Tipp: Die neue Route sollte beide Formate unterstützen. Prüfen Sie die Server-Logs.</small>';
+                    }
+                }
+            } catch (error) {
+                console.error('❌ Error:', error);
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        function analyzeSignature(quote) {
+            const analysisDiv = document.getElementById('signature-analysis');
+            const imageContainer = document.getElementById('signature-image-container');
+            const imageElement = document.getElementById('signature-image');
+            const detailsDiv = document.getElementById('signature-details');
+            
+            console.log('🔍 Analyzing signature data:', quote.signature);
+            
+            if (quote.signature) {
+                const sig = quote.signature;
+                let analysis = `
+                    <h4>✅ Signature-Daten gefunden:</h4>
+                    <ul>
+                        <li><strong>Status:</strong> ${quote.status}</li>
+                        <li><strong>Signer Name:</strong> ${sig.signer_name || 'FEHLT'}</li>
+                        <li><strong>Signed At:</strong> ${sig.signed_at || 'FEHLT'}</li>
+                        <li><strong>Image Length:</strong> ${sig.image ? sig.image.length : 'FEHLT'} Zeichen</li>
+                        <li><strong>Image Type:</strong> ${sig.image ? sig.image.substring(0, 50) + '...' : 'FEHLT'}</li>
+                        <li><strong>Signature Text:</strong> ${sig.signature_text || 'FEHLT'}</li>
+                        <li><strong>IP Address:</strong> ${sig.ip_address || 'FEHLT'}</li>
+                    </ul>
+                `;
+                
+                analysisDiv.innerHTML = analysis;
+                analysisDiv.style.display = 'block';
+                
+                // Zeige Signature-Bild
+                if (sig.image) {
+                    console.log('🖼️ Setting signature image...');
+                    console.log('🖼️ Image data length:', sig.image.length);
+                    console.log('🖼️ Image data preview:', sig.image.substring(0, 100));
+                    
+                    imageElement.src = sig.image;
+                    imageElement.style.display = 'block';
+                    
+                    detailsDiv.innerHTML = `
+                        <p><strong>Signer:</strong> ${sig.signer_name}</p>
+                        <p><strong>Datum:</strong> ${sig.signed_at}</p>
+                        <p><strong>Text:</strong> ${sig.signature_text || 'Kein Text'}</p>
+                    `;
+                    
+                    imageContainer.style.display = 'block';
+                    
+                    // Teste ob das Bild korrekt geladen wird
+                    imageElement.onload = function() {
+                        console.log('✅ Signature image loaded successfully');
+                        detailsDiv.innerHTML += '<p style="color: green;">✅ Bild erfolgreich geladen</p>';
+                    };
+                    
+                    imageElement.onerror = function() {
+                        console.error('❌ Signature image failed to load');
+                        detailsDiv.innerHTML += '<p style="color: red;">❌ Bild konnte nicht geladen werden</p>';
+                    };
+                } else {
+                    analysisDiv.innerHTML += '<p style="color: red;">❌ Keine Signature-Image-Daten gefunden</p>';
+                    imageContainer.style.display = 'none';
+                }
+            } else {
+                analysisDiv.innerHTML = '<p style="color: red;">❌ Keine Signature-Daten im Quote gefunden</p>';
+                analysisDiv.style.display = 'block';
+                imageContainer.style.display = 'none';
+            }
+        }
+
+        // Initialisierung
+        console.log('🔧 Signature Debug Tool initialized');
+    </script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quote Delete Debug</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        .warning { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 15px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 3px; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+        .log { background: #f8f9fa; padding: 10px; border-radius: 3px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quote Delete Debug Tool</h1>
+    
+    <div class="debug-section info">
+        <h3>1. Session Status</h3>
+        <button onclick="checkSession()">Session prüfen</button>
+        <button onclick="setWorkshopUser()">Werkstatt-Benutzer setzen</button>
+        <button onclick="setCustomerUser()">Kunde setzen</button>
+        <button onclick="clearSession()">Session löschen</button>
+        <div id="session-info"></div>
+    </div>
+
+    <div class="debug-section">
+        <h3>2. Quote Delete Test</h3>
+        <input type="text" id="quoteId" placeholder="Quote ID eingeben" style="width: 300px;">
+        <button onclick="testDeleteQuote()">Quote löschen</button>
+        <button onclick="testGetQuote()">Quote abrufen</button>
+        <div id="delete-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="debug-section warning">
+        <h3>3. Debug Logs</h3>
+        <button onclick="clearLogs()">Logs löschen</button>
+        <div id="debug-logs" class="log"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+        let logContainer = document.getElementById('debug-logs');
+
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span style="color: #666;">[${timestamp}]</span> ${message}`;
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function clearLogs() {
+            logContainer.innerHTML = '';
+        }
+
+        function checkSession() {
+            const session = localStorage.getItem('mockSession');
+            const info = document.getElementById('session-info');
+            
+            addLog('🔍 Session check...');
+            
+            if (session) {
+                try {
+                    const user = JSON.parse(session);
+                    info.innerHTML = `
+                        <strong>Session gefunden:</strong><br>
+                        ID: ${user.id}<br>
+                        Rolle: ${user.role}<br>
+                        Name: ${user.first_name} ${user.last_name}<br>
+                        E-Mail: ${user.email}
+                    `;
+                    info.className = 'result success';
+                    addLog(`✅ Session: ${user.role} - ${user.first_name} ${user.last_name}`);
+                } catch (error) {
+                    info.innerHTML = `<strong>Fehler beim Parsen der Session:</strong> ${error.message}`;
+                    info.className = 'result error';
+                    addLog(`❌ Session parse error: ${error.message}`, 'error');
+                }
+            } else {
+                info.innerHTML = '<strong>Keine Session gefunden</strong>';
+                info.className = 'result warning';
+                addLog('⚠️ Keine Session im localStorage', 'warning');
+            }
+        }
+
+        function setWorkshopUser() {
+            const workshopUser = {
+                id: 'workshop-admin-1',
+                email: 'admin@werkstatt.de',
+                role: 'admin',
+                first_name: 'Max',
+                last_name: 'Mustermann',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(workshopUser));
+            addLog('✅ Workshop-Benutzer (admin) gesetzt');
+            checkSession();
+        }
+
+        function setCustomerUser() {
+            const customerUser = {
+                id: 'customer-1',
+                email: 'kunde@example.com',
+                role: 'customer',
+                first_name: 'Hussein',
+                last_name: 'Mahmoud',
+                customer_id: '691d48caa6834bb53b9425ec',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('mockSession', JSON.stringify(customerUser));
+            addLog('✅ Kunde (customer) gesetzt');
+            checkSession();
+        }
+
+        function clearSession() {
+            localStorage.removeItem('mockSession');
+            addLog('🗑️ Session gelöscht');
+            checkSession();
+        }
+
+        async function testGetQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('delete-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            addLog(`🔍 Testing GET quote: ${quoteId}`);
+            resultDiv.innerHTML = 'Lade Quote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <strong>✅ Quote gefunden:</strong><br>
+                        ID: ${data._id}<br>
+                        Nummer: ${data.quote_number}<br>
+                        Status: ${data.status}<br>
+                        Titel: ${data.title}<br>
+                        Total: €${data.total}
+                    `;
+                    resultDiv.className = 'result success';
+                    addLog(`✅ Quote gefunden: ${data.quote_number} (${data.status})`);
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler: ${data.error}`;
+                    resultDiv.className = 'result error';
+                    addLog(`❌ Quote nicht gefunden: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+                addLog(`❌ Netzwerkfehler: ${error.message}`, 'error');
+            }
+        }
+
+        async function testDeleteQuote() {
+            const quoteId = document.getElementById('quoteId').value;
+            const resultDiv = document.getElementById('delete-result');
+            
+            if (!quoteId) {
+                resultDiv.innerHTML = 'Bitte Quote ID eingeben';
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            // Session und Rolle prüfen
+            const mockSession = localStorage.getItem('mockSession');
+            let userRole = 'customer';
+            
+            if (mockSession) {
+                try {
+                    const userData = JSON.parse(mockSession);
+                    userRole = userData.role || 'customer';
+                    addLog(`👤 User role: ${userRole}`);
+                } catch (error) {
+                    addLog(`⚠️ Session parse error: ${error.message}`, 'warning');
+                }
+            } else {
+                addLog('⚠️ Keine Session gefunden, verwende Standard-Rolle: customer', 'warning');
+            }
+
+            addLog(`🗑️ Attempting to delete quote: ${quoteId}`);
+            addLog(`🔑 User role for deletion: ${userRole}`);
+            
+            resultDiv.innerHTML = 'Lösche Quote...';
+            resultDiv.className = 'result info';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_URL}/api/quotes/${quoteId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'x-user-role': userRole,
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const data = await response.json();
+                addLog(`📡 Response status: ${response.status}`);
+                addLog(`📄 Response data: ${JSON.stringify(data)}`);
+
+                if (response.ok) {
+                    resultDiv.innerHTML = `✅ Erfolg: ${data.message}`;
+                    resultDiv.className = 'result success';
+                    addLog(`✅ Quote erfolgreich gelöscht: ${data.message}`);
+                } else {
+                    resultDiv.innerHTML = `❌ Fehler (${response.status}): ${data.error}`;
+                    resultDiv.className = 'result error';
+                    addLog(`❌ Löschen fehlgeschlagen: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Netzwerkfehler: ${error.message}`, 'error');
+                resultDiv.innerHTML = `❌ Netzwerkfehler: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Initialisierung
+        checkSession();
+        addLog('🚀 Debug Tool initialisiert');
+    </script>
+</body>
+</html>

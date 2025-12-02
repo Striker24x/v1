@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Title Update Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .result { background: #f0f0f0; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>🔄 Batch Title Update für Angebote</h1>
+    <p>Diese Route aktualisiert alle Angebote mit ObjectId im Titel zu Kundennamen.</p>
+    
+    <button onclick="updateTitles()">🚀 Batch Update starten</button>
+    
+    <div id="result"></div>
+
+    <script>
+        async function updateTitles() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p>🔄 Läuft...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/quotes/batch-update-titles', {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="result success">
+                            <h3>✅ Batch Update erfolgreich!</h3>
+                            <p><strong>Gesamt Angebote:</strong> ${data.totalQuotes}</p>
+                            <p><strong>Erfolgreich aktualisiert:</strong> ${data.updated}</p>
+                            <p><strong>Fehler:</strong> ${data.errors}</p>
+                            <p><strong>Nachricht:</strong> ${data.message}</p>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="result error">
+                            <h3>❌ Fehler beim Batch Update</h3>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Fehler:</strong> ${data.error || data.message}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ Netzwerk-Fehler</h3>
+                        <p>Fehler: ${error.message}</p>
+                        <p>Stellen Sie sicher, dass der Server läuft (http://localhost:3001)</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
